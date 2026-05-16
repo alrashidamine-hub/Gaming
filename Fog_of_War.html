@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متاهة الفأر الذكي والجبنة المخفية</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --accent: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .game-wrapper {
+            width: 100%;
+            max-width: 400px;
+            background: var(--panel-bg);
+            border-radius: 24px;
+            padding: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .timer-box {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #f43f5e;
+            background: rgba(244, 63, 94, 0.1);
+            padding: 4px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(244, 63, 94, 0.2);
+        }
+
+        .status-txt {
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+
+        /* حاوية العرض والكاميرا المتحركة */
+        .viewport {
+            width: 320px;
+            height: 320px;
+            position: relative;
+            overflow: hidden; /* لمنع رؤية باقي المتاهة الكبيرة */
+            background: #020617;
+            border-radius: 16px;
+            border: 3px solid #334155;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.8);
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transition: transform 0.15s ease-out; /* حركة كاميرا ناعمة وسلسة */
+        }
+
+        /* أزرار التحكم في الأسفل */
+        .controls {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 70px);
+            grid-template-rows: repeat(2, 60px);
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .d-btn {
+            background: #334155;
+            color: white;
+            border: none;
+            border-radius: 16px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1e293b;
+            transition: all 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .d-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e293b;
+            background: #475569;
+        }
+
+        .btn-up { grid-column: 2; grid-row: 1; }
+        .btn-right { grid-column: 1; grid-row: 2; } /* تم تعديل التوزيع هنا */
+        .btn-down { grid-column: 2; grid-row: 2; }
+        .btn-left { grid-column: 3; grid-row: 2; }  /* تم تعديل التوزيع هنا */
+
+        /* شاشات الحجب والمؤثرات */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 10;
+            padding: 20px;
+        }
+
+        .hidden { display: none !important; }
+
+        .btn-start {
+            background: #eab308;
+            color: #0f172a;
+            padding: 10px 30px;
+            border-radius: 50px;
+            border: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 15px rgba(234, 179, 8, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <div class="header">
+            <div class="status-txt" id="statusMessage">احفظ الخريطة الآن! 🗺️</div>
+            <div class="timer-box" id="timerDisplay">5</div>
+        </div>
+
+        <div class="viewport" id="viewContainer">
+            <!-- الكانفاس الداخلي الذي يحتوي على المتاهة الكبيرة كاملة -->
+            <canvas id="mazeCanvas"></canvas>
+
+            <!-- شاشات التنبيه والدخول داخل الـ Viewport -->
+            <div class="overlay" id="welcomeOverlay">
+                <h3 style="color: #f59e0b;">متاهة الذاكرة الحادة 🧠</h3>
+                <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 5px; line-height: 1.5;">ستظهر الخريطة لـ 5 ثوانٍ فقط. تذكر المسار قبل اختفاء الرؤية!</p>
+                <button class="btn-start" id="startBtn">ابدأ التحدي</button>
+            </div>
+
+            <div class="overlay hidden" id="winOverlay">
+                <h2 style="color: #22c55e;">يا لك من عبقري! 🧀 🎉</h2>
+                <p style="font-size: 0.9rem; margin-top: 5px;">وصل الفتر الجميل للجبنة اللذيذة بنجاح.</p>
+                <button class="btn-start" id="restartBtn" style="background: #22c55e; color: white;">متاهة جديدة</button>
+            </div>
+        </div>
+
+        <!-- أزرار التوجيه الأربعة بعد تعديل أماكن اليمين واليسار -->
+        <div class="controls">
+            <button class="d-btn btn-up" id="moveUp">🔼</button>
+            <button class="d-btn btn-right" id="moveRight">▶️</button> <!-- أصبح على اليمين بصرياً طبقاً لاتجاه RTL -->
+            <button class="d-btn btn-down" id="moveDown">🔽</button>
+            <button class="d-btn btn-left" id="moveLeft">◀️</button>   <!-- أصبح على اليسار بصرياً طبقاً لاتجاه RTL -->
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const statusMessage = document.getElementById('statusMessage');
+        const welcomeOverlay = document.getElementById('welcomeOverlay');
+        const winOverlay = document.getElementById('winOverlay');
+        
+        // أبعاد المتاهة الكبيرة (يجب أن تكون أرقاماً فردية لتوليد سليم وجدران متناسقة)
+        const GRID_SIZE = 21; 
+        const CELL_SIZE = 30; // الحجم الكلي للمتاهة = 21 * 30 = 630 بكسل
+        canvas.width = GRID_SIZE * CELL_SIZE;
+        canvas.height = GRID_SIZE * CELL_SIZE;
+
+        let maze = [];
+        let mouse = { x: 1, y: 1 }; // الفأر يبدأ دائماً في أعلى اليمين/اليسار المفتوح (1,1)
+        let cheese = { x: GRID_SIZE - 2, y: GRID_SIZE - 2 }; // الجبن في الزاوية المقابلة تماماً
+        
+        let gameState = "welcome"; // welcome, memorizing, playing, win
+        let countdownValue = 5;
+        let countdownInterval;
+
+        // إعداد هندسة الصوت لنوتات بيانو ومؤثرات صوتية ناعمة جداً ومريحة
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type = 'sine', duration = 0.2, vol = 0.05) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // خوارزمية حفر المسارات العشوائية لضمان طريق 100% بدون تجربة خطأ صعبة (Depth-First Search)
+        function generatePerfectMaze() {
+            // ملء الشبكة بالكامل بالجدران أولاً (1 تعني جدار، 0 تعني ممر)
+            maze = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(1));
+
+            let stack = [];
+            let startCell = { x: 1, y: 1 };
+            maze[startCell.y][startCell.x] = 0;
+            stack.push(startCell);
+
+            while (stack.length > 0) {
+                let current = stack[stack.length - 1];
+                let neighbors = [];
+
+                // الاتجاهات الأربعة للقفز (بقفزتين لتخطي الجدار)
+                const dirs = [
+                    { x: 0, y: -2 }, { x: 0, y: 2 },
+                    { x: -2, y: 0 }, { x: 2, y: 0 }
+                ];
+
+                for (let d of dirs) {
+                    let nx = current.x + d.x;
+                    let ny = current.y + d.y;
+                    if (nx > 0 && nx < GRID_SIZE - 1 && ny > 0 && ny < GRID_SIZE - 1) {
+                        if (maze[ny][nx] === 1) {
+                            neighbors.push({ x: nx, y: ny, dir: d });
+                        }
+                    }
+                }
+
+                if (neighbors.length > 0) {
+                    // اختيار جار عشوائي للحفر إليه
+                    let next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    // هدم الجدار الفاصل في المنتصف
+                    maze[current.y + next.dir.y / 2][current.x + next.dir.x / 2] = 0;
+                    // جعل الخانة الجديدة ممر
+                    maze[next.y][next.x] = 0;
+                    stack.push({ x: next.x, y: next.y });
+                } else {
+                    stack.pop();
+                }
+            }
+            
+            // التأكد من فتح موقع الجبنة ومحيطها تماماً
+            maze[cheese.y][cheese.x] = 0;
+            maze[cheese.y - 1][cheese.x] = 0;
+            maze[cheese.y][cheese.x - 1] = 0;
+        }
+
+        // رسم المتاهة بالكامل على الكانفاس
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (maze[r][c] === 1) {
+                        ctx.fillStyle = '#334155'; // لون الجدران متناسق وهادئ
+                        ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                        // إضافة لمسة جمالية خفيفة على حدود الجدران
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.strokeRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    } else {
+                        ctx.fillStyle = '#0f172a'; // الممرات
+                        ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    }
+                }
+            }
+
+            // رسم الجبنة اللذيذة
+            ctx.font = `${CELL_SIZE * 0.7}px Arial`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("🧀", cheese.x * CELL_SIZE + CELL_SIZE/2, cheese.y * CELL_SIZE + CELL_SIZE/2);
+
+            // رسم الفأر الجميل 
+            ctx.fillText("🐭", mouse.x * CELL_SIZE + CELL_SIZE/2, mouse.y * CELL_SIZE + CELL_SIZE/2);
+
+            // إذا كنا في وضع اللعب الفعلي (اختفاء الخريطة)، نقوم بطلاء طبقة ظلام دامس محيطة بالفأر
+            if (gameState === "playing") {
+                applyFogOfWar();
+            }
+        }
+
+        // دالة مبتكرة لحجب الخريطة وعرض 1/4 فقط (تأثير كشاف الرؤية المحدود دائرياً أو مربعاً)
+        function applyFogOfWar() {
+            ctx.save();
+            // إحداثيات مركز الفأر بالبكسل
+            let mouseCenterX = mouse.x * CELL_SIZE + CELL_SIZE / 2;
+            let mouseCenterY = mouse.y * CELL_SIZE + CELL_SIZE / 2;
+
+            // بناء مسار يغطي الكانفاس بالكامل ثم يقص فتحة دائرية في المنتصف
+            ctx.beginPath();
+            ctx.rect(0, 0, canvas.width, canvas.height);
+            
+            // قطر دائرة الرؤية (يعادل تقريباً ربع مساحة الكانفاس المعروض)
+            let sightRadius = 75; 
+            ctx.arc(mouseCenterX, mouseCenterY, sightRadius, 0, Math.PI * 2, true);
+            
+            ctx.fillStyle = "rgba(2, 6, 23, 0.98)"; // عتمة شديدة خارج منطقة الرؤية
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // تحديث الكاميرا (Scrolling) ليبقى الفأر دائماً في المنتصف تماماً داخل الـ Viewport
+        function updateCamera() {
+            let mousePixelX = mouse.x * CELL_SIZE + CELL_SIZE / 2;
+            let mousePixelY = mouse.y * CELL_SIZE + CELL_SIZE / 2;
+
+            // حساب الإزاحة المطلوبة لجعل الإحداثي في مركز صندوق العرض (160 هي نصف 320)
+            let offsetX = 160 - mousePixelX;
+            let offsetY = 160 - mousePixelY;
+
+            // إذا كنا في مرحلة الحفظ العشوائي الأولى (تظهر الخريطة كاملة ومصغرة لتناسب الشاشة)
+            if (gameState === "memorizing") {
+                // تصغير المتاهة بالكامل (630 بكسل) لتتسع داخل صندوق العرض (320 بكسل)
+                let scale = 310 / canvas.width;
+                canvas.style.transform = `scale(${scale}) translate(10px, 10px)`;
+                canvas.style.transformOrigin = "top left";
+            } else {
+                // وضع اللعب الطبيعي: حجم كامل 1:1 والكاميرا تلاحق الفأر
+                canvas.style.transformOrigin = "initial";
+                canvas.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(1)`;
+            }
+        }
+
+        // دالة تحريك الفأر خطوة بخطوة في الاتجاهات الأربعة مع فحص العوائق
+        function moveMouse(dx, dy) {
+            if (gameState !== "playing") return;
+
+            let targetX = mouse.x + dx;
+            let targetY = mouse.y + dy;
+
+            // التأكد من أن الاتجاه المطلوب ليس فيه عائق (يساوي 0 أي ممر)
+            if (targetX >= 0 && targetX < GRID_SIZE && targetY >= 0 && targetY < GRID_SIZE) {
+                if (maze[targetY][targetX] === 0) {
+                    mouse.x = targetX;
+                    mouse.y = targetY;
+                    
+                    playTone(349.23, 'sine', 0.08, 0.02); // نغمة حركة ناعمة جداً وسريعة
+                    
+                    drawMaze();
+                    updateCamera();
+                    checkWin();
+                } else {
+                    // إذا ضرب جداراً يصدر نغمة منخفضة خفيفة للتنبيه
+                    playTone(180, 'triangle', 0.1, 0.02);
+                }
+            }
+        }
+
+        // التحقق من وصول الفأر لخانة الجبنة
+        function checkWin() {
+            if (mouse.x === cheese.x && mouse.y === cheese.y) {
+                gameState = "win";
+                winOverlay.classList.remove('hidden');
+                statusMessage.textContent = "مبروك الفوز! 🎉";
+                playTone(523.25, 'sine', 0.3, 0.05);
+                setTimeout(() => playTone(659.25, 'sine', 0.4, 0.05), 150);
+            }
+        }
+
+        // عداد الـ 5 ثواني التنازلي لحفظ الخريطة
+        function startMemorizationTimer() {
+            gameState = "memorizing";
+            countdownValue = 5;
+            timerDisplay.textContent = countdownValue;
+            statusMessage.textContent = "احفظ المسار وموقع الجبن! 🗺️";
+            
+            welcomeOverlay.classList.add('hidden');
+            winOverlay.classList.add('hidden');
+            
+            generatePerfectMaze();
+            mouse = { x: 1, y: 1 }; // إعادة الفأر لنقطة البداية
+            drawMaze();
+            updateCamera();
+
+            clearInterval(countdownInterval);
+            countdownInterval = setInterval(() => {
+                countdownValue--;
+                timerDisplay.textContent = countdownValue;
+                playTone(440, 'sine', 0.05, 0.03); // صوت تكتكة العداد
+
+                if (countdownValue <= 0) {
+                    clearInterval(countdownInterval);
+                    // الانتقال لوضع اللعب الفعلي وحجب المتاهة
+                    gameState = "playing";
+                    timerDisplay.textContent = "🎮";
+                    statusMessage.textContent = "تحرك الآن بحذر... 🐭";
+                    drawMaze();
+                    updateCamera();
+                }
+            }, 1000);
+        }
+
+        // ربط أزرار الواجهة التفاعلية بالوظائف
+        document.getElementById('startBtn').addEventListener('click', startMemorizationTimer);
+        document.getElementById('restartBtn').addEventListener('click', startMemorizationTimer);
+
+        document.getElementById('moveUp').addEventListener('click', () => moveMouse(0, -1));
+        document.getElementById('moveDown').addEventListener('click', () => moveMouse(0, 1));
+        document.getElementById('moveLeft').addEventListener('click', () => moveMouse(-1, 0));
+        document.getElementById('moveRight').addEventListener('click', () => moveMouse(1, 0));
+
+        // دعم إضافي للعب بلوحة مفاتيح الكمبيوتر لراحة أكبر بالأسهم
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== "playing") return;
+            if (e.key === "ArrowUp" || e.key === "w") moveMouse(0, -1);
+            if (e.key === "ArrowDown" || e.key === "s") moveMouse(0, 1);
+            if (e.key === "ArrowLeft" || e.key === "a") moveMouse(-1, 0);
+            if (e.key === "ArrowRight" || e.key === "d") moveMouse(1, 0);
+        });
+    </script>
+</body>
+</html>

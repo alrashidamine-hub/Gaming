@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لغز الفتى والكرة الحمراء</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #1e293b, #0f172a);
+            --board-bg: #334155;
+            --box-wood: #b45309;
+            --box-wood-dark: #78350f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .game-container {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            background: rgba(30, 41, 59, 0.7);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #e2e8f0;
+        }
+
+        .level-box {
+            background: rgba(255,255,255,0.08);
+            padding: 5px 15px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+        }
+
+        /* حلبة اللعب والكود */
+        .canvas-wrapper {
+            position: relative;
+            background: var(--board-bg);
+            border-radius: 16px;
+            padding: 10px;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.5);
+            border: 4px solid #475569;
+        }
+
+        canvas {
+            display: block;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .footer-buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #4338ca;
+            transform: translateY(-1px);
+        }
+
+        .btn-reset {
+            background: #64748b;
+        }
+        .btn-reset:hover {
+            background: #475569;
+        }
+
+        /* شاشة الفوز والبدء */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .overlay h2 {
+            font-size: 1.6rem;
+            color: #4ade80;
+            margin-bottom: 10px;
+        }
+        
+        .overlay p {
+            color: #94a3b8;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            max-width: 260px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="header">
+            <div class="title">طريق الفتى الصغير 🏃‍♂️</div>
+            <div class="level-box">المستوى: <span id="levelDisplay">1</span></div>
+        </div>
+
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas" width="320" height="400"></canvas>
+            
+            <!-- شاشة البداية والفوز منبثقة فوق الكانفاس -->
+            <div class="overlay" id="startOverlay">
+                <h2 style="color: #e2e8f0;">مهمة إنقاذ الكرة</h2>
+                <p>حرك الصناديق الخشبية باستخدام السحب لفتح ممر فارغ يربط الفتى في الأعلى بالكرة الحمراء في الأسفل.</p>
+                <button class="btn" id="startBtn">ابدأ اللغز</button>
+            </div>
+
+            <div class="overlay hidden" id="winOverlay">
+                <h2>أحسنت! وصل الفتى 🎉</h2>
+                <p>لقد نجحت في فتح الطريق بذكاء وحصل الفتى على الكرة الثمينة.</p>
+                <button class="btn" id="nextBtn">المستوى التالي</button>
+            </div>
+        </div>
+
+        <div class="footer-buttons">
+            <button class="btn btn-reset" id="resetBtn">إعادة تعيين الدور</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const startOverlay = document.getElementById('startOverlay');
+        const winOverlay = document.getElementById('winOverlay');
+        const startBtn = document.getElementById('startBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const levelDisplay = document.getElementById('levelDisplay');
+
+        // إعدادات الصوت للبيانو الهادئ
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playPianoTone(freq, duration = 0.4, vol = 0.05) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // إعدادات الشبكة (Grid): اللوحة مقسمة إلى 4 أعمدة و 5 صفوف
+        const COLS = 4;
+        const ROWS = 5;
+        const CELL_SIZE = 80; // 4 * 80 = 320 عرض، 5 * 80 = 400 طول
+
+        let currentLevel = 1;
+        let blocks = [];
+        let selectedBlock = null;
+        let dragOffset = { x: 0, y: 0 };
+        let isWinningState = false;
+
+        // إحداثيات الفتى والكرة الثابتة
+        // الفتى يبدأ في أعلى اليسار خارج الشبكة تقريباً أو في أول مربع، والكرة في أسفل اليمين
+        let boy = { gridX: 0, gridY: 0, x: 40, y: 40, targetX: 40, targetY: 40, walking: false };
+        let ball = { gridX: 3, gridY: 4, x: 280, y: 360 };
+
+        // تصاميم المستويات (توزيع الصناديق عشوائياً وبأحجام مختلفة مع ترك فراغات)
+        // لكل صندوق: معرف، خانة البداية X, Y، العرض بالخانات، الارتفاع بالخانات
+        const levelData = {
+            1: [
+                { id: 1, gx: 0, gy: 1, w: 2, h: 1 }, // مستطيل أفقي
+                { id: 2, gx: 2, gy: 1, w: 1, h: 2 }, // مستطيل عمودي
+                { id: 3, gx: 0, gy: 2, w: 1, h: 1 }, // مربع صغير
+                { id: 4, gx: 0, gy: 3, w: 2, h: 1 }, // مستطيل أفقي
+                { id: 5, gx: 2, gy: 3, w: 2, h: 1 }, // مستطيل أفقي
+                { id: 6, gx: 3, gy: 1, w: 1, h: 1 }  // مربع صغير
+            ],
+            2: [
+                { id: 1, gx: 1, gy: 0, w: 2, h: 1 },
+                { id: 2, gx: 0, gy: 1, w: 1, h: 2 },
+                { id: 3, gx: 1, gy: 1, w: 2, h: 2 }, // صندوق كبير 2x2
+                { id: 4, gx: 3, gy: 1, w: 1, h: 1 },
+                { id: 5, gx: 0, gy: 3, w: 2, h: 1 },
+                { id: 6, gx: 2, gy: 3, w: 1, h: 2 }
+            ],
+            3: [
+                { id: 1, gx: 1, gy: 0, w: 1, h: 2 },
+                { id: 2, gx: 2, gy: 0, w: 2, h: 1 },
+                { id: 3, gx: 0, gy: 2, w: 2, h: 1 },
+                { id: 4, gx: 2, gy: 2, w: 1, h: 1 },
+                { id: 5, gx: 3, gy: 2, w: 1, h: 2 },
+                { id: 6, gx: 0, gy: 3, w: 1, h: 2 },
+                { id: 7, gx: 1, gy: 4, w: 2, h: 1 }
+            ]
+        };
+
+        class Block {
+            constructor(data) {
+                this.id = data.id;
+                this.w = data.w; // العرض بالخانات
+                this.h = data.h; // الارتفاع بالخانات
+                this.gx = data.gx; // الإحداثي الحالي بالخانات
+                this.gy = data.gy;
+                this.x = data.gx * CELL_SIZE; // الإحداثي الفعلي بالبكسل
+                this.y = data.gy * CELL_SIZE;
+            }
+
+            draw() {
+                ctx.save();
+                // رسم جسم الصندوق بتأثير خشبي
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(this.x + 4, this.y + 4, this.w * CELL_SIZE - 8, this.h * CELL_SIZE - 8);
+
+                // إطار خارجي داكن
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(this.x + 4, this.y + 4, this.w * CELL_SIZE - 8, this.h * CELL_SIZE - 8);
+
+                // تفاصيل الخشب الداخلي (خطوط جمالية)
+                ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x + 10, this.y + 10, this.w * CELL_SIZE - 20, this.h * CELL_SIZE - 20);
+                
+                ctx.restore();
+            }
+
+            // التحقق مما إذا كانت نقطة الماوس تقع داخل الصندوق
+            contains(px, py) {
+                return px >= this.x && px <= this.x + this.w * CELL_SIZE &&
+                       py >= this.y && py <= this.y + this.h * CELL_SIZE;
+            }
+        }
+
+        function loadLevel(lvl) {
+            isWinningState = false;
+            boy.gridX = 0; boy.gridY = 0;
+            boy.x = 40; boy.y = 40;
+            boy.targetX = 40; boy.targetY = 40;
+            boy.walking = false;
+            
+            // جلب البيانات أو توليد مستوى شبه عشوائي إذا تخطى المتوفر
+            const data = levelData[lvl] || levelData[1];
+            blocks = data.map(b => new Block(b));
+            levelDisplay.textContent = lvl;
+            winOverlay.classList.add('hidden');
+        }
+
+        // التحقق مما إذا كانت خانة معينة بالشبكة فارغة تماماً ومتاحة للحركة
+        function isSpaceEmpty(gx, gy, ignoreBlockId = null) {
+            if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
+            
+            // الصناديق تشغل مساحات
+            for (let block of blocks) {
+                if (block.id === ignoreBlockId) continue;
+                if (gx >= block.gx && gx < block.gx + block.w &&
+                    gy >= block.gy && gy < block.gy + block.h) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // دالة ذكية للبحث عن مسار فارغ (BFS) للفتى ليصل إلى الكرة الحمراء
+        function checkPathToBall() {
+            let queue = [[boy.gridX, boy.gridY, []]];
+            let visited = new Set();
+            visited.add(`${boy.gridX},${boy.gridY}`);
+
+            while (queue.length > 0) {
+                let [cx, cy, path] = queue.shift();
+
+                if (cx === ball.gridX && cy === ball.gridY) {
+                    // وجدنا مسار مفتوح تماماً!
+                    triggerWinAnimation(path);
+                    return;
+                }
+
+                // الاتجاهات الأربعة لحركة الفتى (أعلى، أسفل، يمين، يسار)
+                const dirs = [[0,1], [1,0], [0,-1], [-1,0]];
+                for (let [dx, dy] of dirs) {
+                    let nx = cx + dx;
+                    let ny = cy + dy;
+                    if (isSpaceEmpty(nx, ny) && !visited.has(`${nx},${ny}`)) {
+                        visited.add(`${nx},${ny}`);
+                        queue.push([nx, ny, [...path, {x: nx * CELL_SIZE + 40, y: ny * CELL_SIZE + 40}]]);
+                    }
+                }
+            }
+        }
+
+        // بدء حركة أنيميشن الفتى عند الفوز
+        let walkPath = [];
+        function triggerWinAnimation(path) {
+            isWinningState = true;
+            walkPath = path;
+            boy.walking = true;
+            playPianoTone(523.25, 0.6, 0.1); // نغمة فوز أولية لطيفة
+        }
+
+        // تحديث حركة الفتى خطوة بخطوة عبر المسار الفارغ
+        function updateBoyMovement() {
+            if (!boy.walking) return;
+
+            if (walkPath.length > 0) {
+                let target = walkPath[0];
+                let dx = target.x - boy.x;
+                let dy = target.y - boy.y;
+                let dist = Math.hypot(dx, dy);
+
+                if (dist > 4) {
+                    boy.x += (dx / dist) * 4; // سرعة الفتى أثناء المشي
+                    boy.y += (dy / dist) * 4;
+                } else {
+                    boy.x = target.x;
+                    boy.y = target.y;
+                    walkPath.shift(); // الانتقال للخطوة التالية بالمسار
+                    playPianoTone(659.25, 0.2, 0.03); // صوت خطوات خفيف
+                }
+            } else {
+                boy.walking = false;
+                // عند وصوله للكرة تماماً تظهر شاشة الفوز
+                setTimeout(() => {
+                    winOverlay.classList.remove('hidden');
+                    playPianoTone(783.99, 0.8, 0.1);
+                }, 300);
+            }
+        }
+
+        // رسم الفتى والكرة على الكانفاس
+        function drawEntities() {
+            // 1. رسم الكرة الحمراء في الأسفل
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, 16, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444';
+            ctx.fill();
+            // لمعان الكرة
+            ctx.beginPath();
+            ctx.arc(ball.x - 5, ball.y - 5, 5, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.fill();
+            ctx.restore();
+
+            // 2. رسم الفتى الصغير (تصميم بسيط وجذاب بالرسم الدائري)
+            ctx.save();
+            // الرأس
+            ctx.beginPath();
+            ctx.arc(boy.x, boy.y - 8, 12, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8'; // قبعة أو شعر أزرق
+            ctx.fill();
+            // الوجه
+            ctx.beginPath();
+            ctx.arc(boy.x, boy.y - 4, 9, 0, Math.PI * 2);
+            ctx.fillStyle = '#fed7aa'; 
+            ctx.fill();
+            // الجسم/الملابس
+            ctx.beginPath();
+            ctx.arc(boy.x, boy.y + 12, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#4f46e5';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // محرك الأنيميشن والرسم المستمر للعبة
+        function gameLoop() {
+            // تنظيف اللوحة ورسم أرضية اللعبة (الشبكة الخلفية)
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // رسم خطوط الشبكة كخلفية خفيفة للتوجيه
+            ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+            ctx.lineWidth = 2;
+            for(let i=0; i<=COLS; i++) {
+                ctx.beginPath(); ctx.moveTo(i*CELL_SIZE, 0); ctx.lineTo(i*CELL_SIZE, canvas.height); ctx.stroke();
+            }
+            for(let j=0; j<=ROWS; j++) {
+                ctx.beginPath(); ctx.moveTo(0, j*CELL_SIZE); ctx.lineTo(canvas.width, j*CELL_SIZE); ctx.stroke();
+            }
+
+            // تحديث ورسم الصناديق الخشبية
+            blocks.forEach(b => b.draw());
+
+            // تحديث ورسم الشخصيات
+            updateBoyMovement();
+            drawEntities();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- التعامل مع أدوات التحكم واللمس والسحب ---
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleStart(e) {
+            if (isWinningState) return;
+            const pos = getMousePos(e);
+            
+            for (let block of blocks) {
+                if (block.contains(pos.x, pos.y)) {
+                    selectedBlock = block;
+                    dragOffset.x = pos.x - block.x;
+                    dragOffset.y = pos.y - block.y;
+                    playPianoTone(293.66, 0.15, 0.04); // صوت نقرة خشبية ناعمة
+                    break;
+                }
+            }
+        }
+
+        function handleMove(e) {
+            if (!selectedBlock || isWinningState) return;
+            const pos = getMousePos(e);
+
+            // حساب الموقع الجديد المقترح للصندوق بناء على السحب
+            let newX = pos.x - dragOffset.x;
+            let newY = pos.y - dragOffset.y;
+
+            // تحديد اتجاه الحركة الأقوى (هل يسحب أفقياً أم عمودياً ليكون التحكم دقيقاً وصارماً)
+            let diffX = newX - selectedBlock.gx * CELL_SIZE;
+            let diffY = newY - selectedBlock.gy * CELL_SIZE;
+
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                // محاولة الحركة أفقياً (يمين / يسار)
+                let step = Math.sign(diffX);
+                let targetGridX = selectedBlock.gx + step;
+                
+                // التأكد من أن المساحات المطلوبة للحجم بالكامل فارغة في الاتجاه الجديد
+                let canMove = true;
+                for (let h = 0; h < selectedBlock.h; h++) {
+                    let checkX = step > 0 ? selectedBlock.gx + selectedBlock.w : selectedBlock.gx - 1;
+                    if (!isSpaceEmpty(checkX, selectedBlock.gy + h, selectedBlock.id)) {
+                        canMove = false;
+                    }
+                }
+                
+                if (canMove && Math.abs(diffX) >= CELL_SIZE * 0.4) {
+                    selectedBlock.gx = targetGridX;
+                    selectedBlock.x = selectedBlock.gx * CELL_SIZE;
+                    playPianoTone(349.23, 0.1, 0.03); // صوت حركة الصندوق
+                    selectedBlock = null; // إنهاء السحبة الحالية لتجنب القفز السريع
+                    checkPathToBall(); // فحص هل فتح الطريق للفتى
+                }
+            } else {
+                // محاولة الحركة عمودياً (أعلى / أسفل)
+                let step = Math.sign(diffY);
+                let targetGridY = selectedBlock.gy + step;
+
+                let canMove = true;
+                for (let w = 0; w < selectedBlock.w; w++) {
+                    let checkY = step > 0 ? selectedBlock.gy + selectedBlock.h : selectedBlock.gy - 1;
+                    if (!isSpaceEmpty(selectedBlock.gx + w, checkY, selectedBlock.id)) {
+                        canMove = false;
+                    }
+                }
+
+                if (canMove && Math.abs(diffY) >= CELL_SIZE * 0.4) {
+                    selectedBlock.gy = targetGridY;
+                    selectedBlock.y = selectedBlock.gy * CELL_SIZE;
+                    playPianoTone(349.23, 0.1, 0.03);
+                    selectedBlock = null;
+                    checkPathToBall();
+                }
+            }
+        }
+
+        function handleEnd() {
+            if (selectedBlock) {
+                // إعادة الصندوق لمكانه الأصلي في الشبكة إذا لم يكمل مسافة التحريك المطلوبة
+                selectedBlock.x = selectedBlock.gx * CELL_SIZE;
+                selectedBlock.y = selectedBlock.gy * CELL_SIZE;
+                selectedBlock = null;
+            }
+        }
+
+        // ربط الأحداث بالماوس واللمس
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        canvas.addEventListener('touchstart', handleStart);
+        canvas.addEventListener('touchmove', handleMove);
+        window.addEventListener('touchend', handleEnd);
+
+        // أزرار الواجهة وتغيير المستويات
+        startBtn.addEventListener('click', () => {
+            startOverlay.classList.add('hidden');
+            loadLevel(currentLevel);
+            gameLoop();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentLevel++;
+            if(currentLevel > 3) currentLevel = 1; // تكرار المستويات
+            loadLevel(currentLevel);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            loadLevel(currentLevel);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة ربط الهلام - سيمفونية البيانو الهادئة</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a, #1e1b4b);
+            --text-color: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .game-wrapper {
+            position: relative;
+            width: 380px;
+            height: 620px;
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            z-index: 10;
+        }
+
+        .score-box {
+            font-size: 1.3rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 6px 18px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .music-status {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+        }
+
+        .game-canvas-container {
+            position: relative;
+            width: 340px;
+            height: 440px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            border-radius: 24px;
+            cursor: pointer;
+        }
+
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            padding: 25px;
+        }
+
+        .screen-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            border: none;
+            padding: 14px 45px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(99, 102, 241, 0.25);
+            transition: all 0.3s ease;
+            margin-top: 25px;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 25px rgba(99, 102, 241, 0.4);
+        }
+
+        p.description {
+            font-size: 0.95rem;
+            color: #64748b;
+            line-height: 1.7;
+            max-width: 290px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <div class="header">
+            <div class="score-box">النقاط: <span id="scoreDisplay">0</span></div>
+            <div class="music-status" id="musicStatus">🎹 بيانو كلاسيكي دافئ...</div>
+        </div>
+
+        <div class="game-canvas-container">
+            <canvas id="gameCanvas" width="340" height="440"></canvas>
+        </div>
+
+        <div class="screen-overlay" id="startScreen">
+            <h2 style="margin-bottom: 12px; font-size: 1.6rem; font-weight: 500; color: #e2e8f0;">انسجام الهلام الهادئ</h2>
+            <p class="description">قم بربط الكائنات المتشابهة لتفجيرها بنعومة، وسط أجواء مريحة من معزوفات البيانو العميقة والخلفيات الحالمة.</p>
+            <button class="start-btn" id="startBtn">دخول اللعبة</button>
+        </div>
+    </div>
+
+    <script>
+        // إعداد هندسة الصوت المتقدمة للبيانو
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // تآلفات بيانو عميقة ودافئة جداً (خلفية مريحة تعزف بنعومة)
+        const pianoChords = [
+            [261.63, 329.63, 392.00], // C Major ناعم
+            [349.23, 440.00, 523.25], // F Major عميق
+            [293.66, 349.23, 440.00], // D Minor حالم
+            [392.00, 493.88, 587.33]  // G Major دافئ
+        ];
+        let chordIndex = 0;
+        let isMusicPlaying = false;
+
+        // دالة تعزف نوتة أو تآلف بيانو ناعم جداً وممتد
+        function playSoftPianoChord() {
+            if (!isMusicPlaying) return;
+
+            const now = audioCtx.currentTime;
+            const chord = pianoChords[chordIndex];
+
+            // عزف النوتات المكونة للتآلف معاً لتشكيل عمق موسيقي
+            chord.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                // استخدام موجة Sine النقية والناعمة جداً لإزالة أي خشونة صوتية
+                osc.type = 'sine';
+                // لمسة ذكية: تأخير طفيف جداً بين النوتات ليظهر كعزف يدوي حقيقي على البيانو
+                osc.frequency.setValueAtTime(freq, now + (i * 0.04)); 
+
+                // تحكم دقيق بالصوت لتجنب الإزعاج (صوت منخفض وخلفي تماماً)
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.04, now + 0.3); // هجوم ناعم وتدريجي
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8); // تلاشي طويل جداً ومريح
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 3.0);
+            });
+
+            chordIndex = (chordIndex + 1) % pianoChords.length;
+
+            // تكرار التآلف الموسيقي كل 2.5 ثانية بهدوء
+            setTimeout(playSoftPianoChord, 2500);
+        }
+
+        // صوت تفاعلي لطيف وناعم جداً يشبه قطرة ماء عند انفجار الهلام
+        function playWaterDropSound() {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, now); // نوتة حالمة مرتفعة قليلاً
+            osc.frequency.exponentialRampToValueAtTime(1000, now + 0.08);
+            
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(now + 0.2);
+        }
+
+        // إعدادات الكانفاس واللعبة
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const startBtn = document.getElementById('startBtn');
+
+        const ROWS = 6;
+        const COLS = 5;
+        const CELL_SIZE = 55;
+        const OFFSET_X = (canvas.width - (COLS * CELL_SIZE)) / 2 + CELL_SIZE / 2;
+        const OFFSET_Y = (canvas.height - (ROWS * CELL_SIZE)) / 2 + CELL_SIZE / 2;
+
+        // ألوان مطفأة وأكثر راحة للعين (Pastel & Deep tones)
+        const JELLY_COLORS = {
+            1: { main: '#f43f5e' }, // وردي ناعم
+            2: { main: '#38bdf8' }, // سماوي حالم
+            3: { main: '#34d399' }, // أخضر هادئ
+            4: { main: '#fbbf24' }, // أصفر دافئ
+            5: { main: '#a78bfa' }  // بنفسجي لافندر
+        };
+
+        let board = [];
+        let connectedJellies = [];
+        let isDrawing = false;
+        let score = 0;
+
+        class Jelly {
+            constructor(row, col, colorType) {
+                this.row = row;
+                this.col = col;
+                this.colorType = colorType;
+                this.x = OFFSET_X + col * CELL_SIZE;
+                this.targetY = OFFSET_Y + row * CELL_SIZE;
+                this.y = this.targetY - 250; 
+                this.radius = 17;
+                this.pulsePhase = Math.random() * Math.PI * 2;
+            }
+
+            update() {
+                if (this.y < this.targetY) {
+                    this.y += (this.targetY - this.y) * 0.12;
+                } else {
+                    this.y = this.targetY;
+                }
+                this.pulsePhase += 0.03; // حركة تموج أبطأ وأكثر راحة
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = JELLY_COLORS[this.colorType].main;
+
+                let currentRadius = this.radius + Math.sin(this.pulsePhase) * 1.2;
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius, 0, Math.PI * 2);
+                ctx.fillStyle = JELLY_COLORS[this.colorType].main;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(this.x - 4, this.y - 4, 3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function initBoard() {
+            board = [];
+            for (let r = 0; r < ROWS; r++) {
+                board[r] = [];
+                for (let c = 0; c < COLS; c++) {
+                    const randomColor = Math.floor(Math.random() * 5) + 1;
+                    board[r][c] = new Jelly(r, c, randomColor);
+                }
+            }
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (connectedJellies.length > 0) {
+                ctx.beginPath();
+                ctx.moveTo(connectedJellies[0].x, connectedJellies[0].y);
+                for (let i = 1; i < connectedJellies.length; i++) {
+                    ctx.lineTo(connectedJellies[i].x, connectedJellies[i].y);
+                }
+                ctx.strokeStyle = JELLY_COLORS[connectedJellies[0].colorType].main;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+            }
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c]) {
+                        board[r][c].update();
+                        board[r][c].draw();
+                    }
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function getJellyAtCoords(x, y) {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    let j = board[r][c];
+                    if (j) {
+                        let dist = Math.hypot(x - j.x, y - j.y);
+                        if (dist < j.radius + 15) return j;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function isNeighbor(j1, j2) {
+            return Math.abs(j1.row - j2.row) <= 1 && Math.abs(j1.col - j2.col) <= 1;
+        }
+
+        function handleStart(e) {
+            let rect = canvas.getBoundingClientRect();
+            let clientX = e.clientX || e.touches[0].clientX;
+            let clientY = e.clientY || e.touches[0].clientY;
+            let x = clientX - rect.left;
+            let y = clientY - rect.top;
+
+            let clickedJelly = getJellyAtCoords(x, y);
+            if (clickedJelly) {
+                isDrawing = true;
+                connectedJellies = [clickedJelly];
+            }
+        }
+
+        function handleMove(e) {
+            if (!isDrawing) return;
+
+            let rect = canvas.getBoundingClientRect();
+            let clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            if (!clientX) return;
+            let clientY = e.clientY || e.touches[0].clientY;
+            let x = clientX - rect.left;
+            let y = clientY - rect.top;
+
+            let currentJelly = getJellyAtCoords(x, y);
+            if (currentJelly) {
+                let lastJelly = connectedJellies[connectedJellies.length - 1];
+
+                if (currentJelly.colorType === lastJelly.colorType && 
+                    !connectedJellies.includes(currentJelly) && 
+                    isNeighbor(currentJelly, lastJelly)) {
+                    connectedJellies.push(currentJelly);
+                }
+            }
+        }
+
+        function handleEnd() {
+            if (!isDrawing) return;
+            isDrawing = false;
+
+            if (connectedJellies.length >= 3) {
+                score += connectedJellies.length * 10;
+                scoreDisplay.textContent = score;
+
+                // تفعيل صوت قطرة الماء العذب والناعم عند الانفجار
+                playWaterDropSound();
+
+                connectedJellies.forEach(j => {
+                    board[j.row][j.col] = null;
+                });
+
+                refillBoard();
+            }
+            connectedJellies = [];
+        }
+
+        function refillBoard() {
+            for (let c = 0; c < COLS; c++) {
+                let emptySpots = 0;
+                for (let r = ROWS - 1; r >= 0; r--) {
+                    if (board[r][c] === null) {
+                        emptySpots++;
+                    } else if (emptySpots > 0) {
+                        let movingJelly = board[r][c];
+                        movingJelly.row = r + emptySpots;
+                        movingJelly.targetY = OFFSET_Y + movingJelly.row * CELL_SIZE;
+                        board[r + emptySpots][c] = movingJelly;
+                        board[r][c] = null;
+                    }
+                }
+                for (let r = 0; r < emptySpots; r++) {
+                    const randomColor = Math.floor(Math.random() * 5) + 1;
+                    board[r][c] = new Jelly(r, c, randomColor);
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        canvas.addEventListener('touchstart', handleStart);
+        canvas.addEventListener('touchmove', handleMove);
+        window.addEventListener('touchend', handleEnd);
+
+        startBtn.addEventListener('click', () => {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            startScreen.classList.add('hidden');
+            
+            isMusicPlaying = true;
+            playSoftPianoChord(); 
+
+            initBoard();
+            gameLoop();
+        });
+    </script>
+</body>
+</html>

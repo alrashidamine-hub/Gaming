@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة الألعاب الخاصة بي</title>
+    <style>
+        /* إعدادات الخط والخلفية العامة */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            /* استبدل bg-image.jpg بمسار صورة الخلفية الخاصة بك */
+            background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.8)), url('background.png') no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+        }
+
+        /* حاوية الأزرار الرئيسية */
+        .container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px); /* تأثير زجاجي ضبابي خلف الكروت */
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            max-width: 500px;
+            width: 90%;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            font-size: 24px;
+            color: #00f2fe;
+            text-shadow: 0 2px 10px rgba(0, 242, 254, 0.5);
+        }
+
+        /* تصميم أزرار الألعاب (الروابط) */
+        .game-btn {
+            display: flex;
+            align-items: center;
+            background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+            text-decoration: none;
+            color: white;
+            padding: 15px 25px;
+            margin: 15px 0;
+            border-radius: 50px; /* جعل الزر مستدير الأطراف */
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        /* حركة حوم الماوس فوق الزر (Hover) */
+        .game-btn:hover {
+            transform: translateY(-5px);
+            border-color: #00f2fe;
+            box-shadow: 0 10px 20px rgba(0, 242, 254, 0.3);
+            background: linear-gradient(135deg, #2a2a40, #1e1e2f);
+        }
+
+        /* تصميم الدائرة الحاضنة لصورة اللعبة */
+        .game-img-container {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid #00f2fe;
+            margin-left: 20px; /* مسافة بين الصورة والنص (للاتجاه العربي) */
+            flex-shrink: 0;
+        }
+
+        .game-img-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* لضمان عدم تشوه الصورة داخل الدائرة */
+        }
+
+        /* تصميم اسم اللعبة داخل الزر */
+        .game-name {
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>اختر لعبتك المفضلة</h1>
+
+        <!-- الزر الأول -->
+        <!-- استبدل game1.html برابط صفحة اللعبة، و game1-icon.jpg برابط صورة اللعبة الصغيرة -->
+        
+                        <a href="Infinite-Tic-Tac-Toe.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Infinite-Tic-Tac-Toe.jpg" alt="Infinite-Tic-Tac-Toe">
+            </div>
+            <span class="game-name">Infinite Tic Tac Toe</span>
+        </a>
+        
+        <a href="Cat_and_Mice.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Cat_and_Mice.jpg" alt="Cat_and_Mice">
+            </div>
+            <span class="game-name">Cat and Mice</span>
+        </a>
+
+        <!-- الزر الثاني -->
+        <a href="Fog_of_War.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Fog_of_War.jpg" alt="Fog_of_War.jpg">
+            </div>
+            <span class="game-name">Fog of War</span>
+        </a>
+
+        <!-- الزر الثالث -->
+        <a href="Sliding_Puzzle.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Sliding_Puzzle.jpg" alt="Sliding_Puzzle.jpg">
+            </div>
+            <span class="game-name">Sliding Puzzle</span>
+        </a>
+        
+                <a href="Jelly_Splash_ Connect_Game.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Jelly_Splash_ Connect_Game.jpg" alt="Jelly_Splash_ Connect_Game">
+            </div>
+            <span class="game-name">Jelly Splash Connect Game</span>
+        </a>
+        
+         <a href="Piano_Tiles.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Piano_Tiles.jpg" alt="Jelly_Splash_ Connect_Game">
+            </div>
+            <span class="game-name">Piano Tiles</span>
+        </a>
+        
+        <a href="Memory_Match_Game.html" class="game-btn">
+            <div class="game-img-container">
+                <img src="Memory_Match_Game.jpg" alt="Jelly_Splash_ Connect_Game">
+            </div>
+            <span class="game-name">Memory Match Game</span>
+        </a>
+        
+        
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة نغمات البيانو الحديثة - نسخة التسارع المستمر</title>
+    <style>
+        :root {
+            --bg-color: #090d16;
+            --panel-bg: #111827;
+            --neon-cyan: #00f2fe;
+            --neon-pink: #4facfe;
+            --key-active: #22c55e;
+            --miss-color: #ef4444;
+            --text-color: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* حاوية اللعبة الشبيهة بجهاز الأركيد */
+        .game-wrapper {
+            position: relative;
+            width: 360px;
+            height: 600px;
+            background-color: var(--panel-bg);
+            border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.2), inset 0 0 15px rgba(255,255,255,0.05);
+            overflow: hidden;
+            border: 2px solid #1e293b;
+        }
+
+        /* واجهة العدادات فوق حلبة اللعب */
+        .score-board {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            font-size: 2rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--neon-cyan);
+            font-family: monospace;
+            background: rgba(11, 24, 43, 0.7);
+            padding: 5px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            backdrop-filter: blur(5px);
+        }
+
+        /* حلبة اللعب (المسارات الـ 4) */
+        .game-area {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+        }
+
+        /* خطوط مسارات أزرار البيانو */
+        .track {
+            flex: 1;
+            height: 100%;
+            border-right: 1px solid rgba(255, 255, 255, 0.03);
+            position: relative;
+        }
+        .track:last-child { border-right: none; }
+
+        /* تصميم بلاطات البيانو النيون */
+        .tile {
+            position: absolute;
+            width: 100%;
+            background: linear-gradient(180deg, var(--neon-pink), var(--neon-cyan));
+            border-radius: 8px;
+            box-shadow: 0 0 15px var(--neon-cyan), inset 0 2px 5px rgba(255,255,255,0.5);
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        /* عند الضغط الصحيح على البلاطة */
+        .tile.hit {
+            background: var(--key-active) !important;
+            box-shadow: 0 0 25px var(--key-active);
+            transform: scale(0.95);
+            opacity: 0;
+            transition: all 0.1s ease-out;
+        }
+
+        /* شاشة البداية والنهاية الـ Overlay */
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(9, 13, 22, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+        }
+
+        .screen-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* الزر المشع الحركي START */
+        .start-btn {
+            background: linear-gradient(45deg, var(--neon-cyan), var(--neon-pink));
+            color: #fff;
+            border: none;
+            padding: 20px 50px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 20px var(--neon-cyan), 0 0 40px var(--neon-pink);
+            letter-spacing: 2px;
+            animation: pulseGlow 2s infinite alternate;
+            transition: transform 0.2s;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .game-over-text {
+            font-size: 2rem;
+            color: var(--miss-color);
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+            font-weight: bold;
+        }
+
+        .final-score {
+            font-size: 1.3rem;
+            margin-bottom: 30px;
+            color: #94a3b8;
+        }
+
+        /* أنيميشن توهج زر البدء */
+        @keyframes pulseGlow {
+            0% {
+                box-shadow: 0 0 15px var(--neon-cyan), 0 0 30px var(--neon-pink);
+            }
+            100% {
+                box-shadow: 0 0 30px var(--neon-cyan), 0 0 60px #f43f5e;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <!-- العداد -->
+        <div class="score-board" id="scoreDisplay">000</div>
+
+        <!-- شاشة البداية (START) -->
+        <div class="screen-overlay" id="startScreen">
+            <button class="start-btn" id="startBtn">START</button>
+        </div>
+
+        <!-- شاشة الخسارة (Game Over) -->
+        <div class="screen-overlay hidden" id="gameOverScreen">
+            <div class="game-over-text">GAME OVER</div>
+            <div class="final-score" id="finalScoreDisplay">النقاط الإجمالية: 0</div>
+            <button class="start-btn" id="restartBtn" style="font-size: 1.3rem; padding: 15px 35px;">إعادة المحاولة</button>
+        </div>
+
+        <!-- حلبة اللعب مقسمة لـ 4 مسارات عمودية كأزرار بيانو -->
+        <div class="game-area" id="gameArea">
+            <div class="track" data-track="0"></div>
+            <div class="track" data-track="1"></div>
+            <div class="track" data-track="2"></div>
+            <div class="track" data-track="3"></div>
+        </div>
+    </div>
+
+    <script>
+        // إعداد هندسة الصوت لتوليد نغمات البيانو تلقائياً (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // نوتات أغنية بيانو شهيرة (Fur Elise - Beethoven) مرتبة كترددات هرتز
+        const furEliseNotes = [
+            659.25, 622.25, 659.25, 622.25, 659.25, 493.88, 587.33, 523.25, 440.00,
+            261.63, 329.63, 440.00, 493.88, 329.63, 415.30, 493.88, 523.25,
+            659.25, 622.25, 659.25, 622.25, 659.25, 493.88, 587.33, 523.25, 440.00
+        ];
+        let noteIndex = 0;
+
+        // دالة عزف نغمة البيانو
+        function playPianoNote(frequency) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'triangle'; 
+            oscillator.frequency.value = frequency;
+
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.8);
+        }
+
+        // متغيرات اللعبة الأساسية
+        const gameArea = document.getElementById('gameArea');
+        const tracks = document.querySelectorAll('.track');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const startBtn = document.getElementById('startBtn');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const restartBtn = document.getElementById('restartBtn');
+
+        let score = 0;
+        let gameActive = false;
+        let gameLoopInterval;
+        let tileSpawnInterval;
+        let tilesArray = [];
+        
+        // إعدادات السرعة والتسارع الزمني
+        let speed = 3.5;          // السرعة الابتدائية للنزول
+        const maxSpeed = 12.0;    // الحد الأقصى للسرعة لمنع اللعبة من أن تصبح مستحيلة برمجياً
+        const acceleration = 0.002; // مقدار الزيادة في السرعة مع كل إطار (Frame)
+        let tileHeight = 110;     // طول بلاطة البيانو
+        let spawnRate = 800;      // معدل إنتاج المربعات بالملي ثانية
+        let lastSpawnTime = 0;    // لتتبع وقت إنتاج آخر مربع
+
+        // بدء اللعبة
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        function startGame() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            
+            document.querySelectorAll('.tile').forEach(t => t.remove());
+            tilesArray = [];
+            score = 0;
+            noteIndex = 0;
+            speed = 3.5; // إعادة تعيين السرعة الابتدائية
+            spawnRate = 800;
+            lastSpawnTime = Date.now();
+            scoreDisplay.textContent = '000';
+            gameActive = true;
+
+            // تشغيل محرك اللعبة الأساسي لتحديث الحركة والإنتاج معاً
+            gameLoopInterval = setInterval(updateGame, 1000 / 60); // 60 إطار في الثانية
+        }
+
+        // توليد بلاطة جديدة في مسار عشوائي
+        function spawnTile() {
+            const randomTrackIndex = Math.floor(Math.random() * 4);
+            const targetTrack = tracks[randomTrackIndex];
+
+            const tile = document.createElement('div');
+            tile.classList.add('tile');
+            tile.style.top = `-${tileHeight}px`;
+            tile.style.height = `${tileHeight}px`;
+
+            targetTrack.appendChild(tile);
+
+            const tileObject = {
+                element: tile,
+                top: -tileHeight,
+                track: randomTrackIndex,
+                clicked: false
+            };
+
+            tilesArray.push(tileObject);
+
+            tile.addEventListener('mousedown', (e) => {
+                e.stopPropagation(); 
+                handleTileHit(tileObject);
+            });
+            tile.addEventListener('touchstart', (e) => {
+                e.stopPropagation();
+                handleTileHit(tileObject);
+            });
+        }
+
+        // المحرك الرئيسي المحدث للعبة
+        function updateGame() {
+            if (!gameActive) return;
+
+            // 1. زيادة السرعة تدريجياً مع مرور الوقت حتى الوصول للحد الأقصى
+            if (speed < maxSpeed) {
+                speed += acceleration;
+                
+                // تعديل معدل ظهور المربعات طردياً ليناسب السرعة الجديدة 
+                // (حتى لا تتداخل المربعات أو تتباعد كثيراً عند السرعات العالية)
+                spawnRate = Math.max(300, 800 - (speed - 3.5) * 60);
+            }
+
+            // 2. إدارة إنتاج المربعات بناءً على الوقت المنقضي الفعلي ومعدل الـ spawnRate الجديد
+            let currentTime = Date.now();
+            if (currentTime - lastSpawnTime >= spawnRate) {
+                spawnTile();
+                lastSpawnTime = currentTime;
+            }
+
+            // 3. تحديث حركة المربعات الحالية للأسفل (الفيزياء)
+            for (let i = tilesArray.length - 1; i >= 0; i--) {
+                const tileObj = tilesArray[i];
+                tileObj.top += speed;
+                tileObj.element.style.top = `${tileObj.top}px`;
+
+                if (tileObj.top > 600 && !tileObj.clicked) {
+                    gameOver();
+                    break;
+                }
+
+                if (tileObj.top > 600 + tileHeight) {
+                    tileObj.element.remove();
+                    tilesArray.splice(i, 1);
+                }
+            }
+        }
+
+        // عند النقر بنجاح على البلاطة قبل هروبها
+        function handleTileHit(tileObj) {
+            if (!gameActive || tileObj.clicked) return;
+
+            tileObj.clicked = true;
+            tileObj.element.classList.add('hit');
+
+            const currentFreq = furEliseNotes[noteIndex % furEliseNotes.length];
+            playPianoNote(currentFreq);
+            noteIndex++;
+
+            score++;
+            scoreDisplay.textContent = score.toString().padStart(3, '0');
+        }
+
+        // رصد إذا ضغط اللاعب على الفراغ (المسار الفارغ) بدلاً من البلاطة -> خسارة فورية
+        tracks.forEach(track => {
+            track.addEventListener('mousedown', () => {
+                if (gameActive) gameOver();
+            });
+        });
+
+        // انتهاء اللعبة
+        function gameOver() {
+            gameActive = false;
+            clearInterval(gameLoopInterval);
+            
+            finalScoreDisplay.textContent = `النقاط الإجمالية: ${score}`;
+            gameOverScreen.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>

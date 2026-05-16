@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة X/O المطورة</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --container-bg: #1e293b;
+            --x-color: #38bdf8;
+            --o-color: #f43f5e;
+            --text-color: #f8fafc;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            background-color: var(--container-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            position: relative;
+            max-width: 450px;
+            width: 90%;
+            border: 1px solid var(--border-color);
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(45deg, var(--x-color), var(--o-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status {
+            font-size: 1.2rem;
+            margin-bottom: 1.5rem;
+            height: 30px;
+            font-weight: 600;
+        }
+
+        /* حلبة اللعب */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .cell {
+            background-color: var(--bg-color);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            user-select: none;
+        }
+
+        .cell:hover {
+            transform: translateY(-3px);
+            border-color: #64748b;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        /* أنيميشن ظهور العلامات */
+        .cell span {
+            animation: scaleUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .cell.X { color: var(--x-color); text-shadow: 0 0 10px rgba(56, 189, 248, 0.5); }
+        .cell.O { color: var(--o-color); text-shadow: 0 0 10px rgba(244, 63, 94, 0.5); }
+
+        /* أنيميشن التلاشي (العلامة التي ستختفي قريباً) */
+        .cell.fading span {
+            animation: pulseFade 0.6s infinite alternate;
+        }
+
+        /* نافذة الرسالة الترحيبية وفوز اللاعب */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 2rem;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.9);
+        }
+
+        .modal-box {
+            background-color: var(--container-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            transform: translateY(20px);
+            animation: slideUp 0.4s 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .modal-box p {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 0.8rem 2rem;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(29, 78, 216, 0.4);
+        }
+
+        /* الأنيميشن المتنوعة */
+        @keyframes scaleUp {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pulseFade {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0.4; transform: scale(0.9); }
+        }
+
+        @keyframes slideUp {
+            to { transform: translateY(0); }
+        }
+
+        /* الخلايا الفائزة */
+        .cell.winner {
+            background-color: #15803d;
+            border-color: #22c55e;
+            animation: winnerGlow 0.5s ease infinite alternate;
+        }
+
+        @keyframes winnerGlow {
+            from { box-shadow: 0 0 10px #22c55e; }
+            to { box-shadow: 0 0 20px #22c55e; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- نافذة الرسالة التنبيهية قبل اللعب -->
+        <div class="overlay" id="startOverlay">
+            <div class="modal-box">
+                <p>تنبيه: يجب أن تكونوا لاعبين اثنين (2) على نفس الجهاز لكي تتمكنوا من الاستمتاع بهذه اللعبة!</p>
+                <button class="btn" id="startBtn">موافق، لنبدأ</button>
+            </div>
+        </div>
+
+        <!-- نافذة نهاية اللعبة (الفوز) -->
+        <div class="overlay hidden" id="winOverlay">
+            <div class="modal-box">
+                <p id="winMessage"></p>
+                <button class="btn" id="restartBtn">اللعب مجدداً</button>
+            </div>
+        </div>
+
+        <h1>إكس أو اللانهائية</h1>
+        <div class="status" id="statusText">انتظر ضغط موافق...</div>
+
+        <!-- حلبة اللعب -->
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        const cells = document.querySelectorAll('.cell');
+        const statusText = document.getElementById('statusText');
+        const startOverlay = document.getElementById('startOverlay');
+        const startBtn = document.getElementById('startBtn');
+        const winOverlay = document.getElementById('winOverlay');
+        const winMessage = document.getElementById('winMessage');
+        const restartBtn = document.getElementById('restartBtn');
+
+        let currentPlayer = 'X';
+        let gameActive = false;
+        let boardState = Array(9).fill('');
+
+        // مصفوفات لتتبع حركات كل لاعب بالترتيب
+        let xMoves = [];
+        let oMoves = [];
+
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // أفقي
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // عمودي
+            [0, 4, 8], [2, 4, 6]             // قطري
+        ];
+
+        // بدء اللعب بعد الضغط على موافق
+        startBtn.addEventListener('click', () => {
+            startOverlay.classList.add('hidden');
+            gameActive = true;
+            statusText.textContent = `دور اللاعب: ${currentPlayer}`;
+        });
+
+        // التعامل مع الضغط على الخانات
+        cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+
+        function handleCellClick(e) {
+            const clickedCell = e.target.closest('.cell');
+            const clickedIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+            if (boardState[clickedIndex] !== '' || !gameActive) return;
+
+            // إذا كان اللاعب يمتلك 3 علامات بالفعل، نقوم بإزالة الأقدم قبل وضع الجديدة
+            let currentMoves = currentPlayer === 'X' ? xMoves : oMoves;
+            
+            if (currentMoves.length === 3) {
+                const oldestIndex = currentMoves.shift(); // إخراج أقدم حركة من المصفوفة
+                boardState[oldestIndex] = ''; // مسحها من حالة المنصة
+                cells[oldestIndex].innerHTML = ''; // مسحها من الواجهة
+                cells[oldestIndex].classList.remove('X', 'O', 'fading');
+            }
+
+            // تسجيل الحركة الجديدة
+            boardState[clickedIndex] = currentPlayer;
+            currentMoves.push(clickedIndex);
+            
+            // تحديث الواجهة بالعلامة الجديدة وأنيميشن الظهور
+            clickedCell.innerHTML = `<span>${currentPlayer}</span>`;
+            clickedCell.classList.add(currentPlayer);
+
+            // التحقق من الفوز
+            if (checkWin()) {
+                endGame(false);
+                return;
+            }
+
+            // تبديل الأدوار
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            statusText.textContent = `دور اللاعب: ${currentPlayer}`;
+
+            // تحديث تأثير "الوميض والتلاشي" على العلامة القادمة في الطابور للاعب التالي
+            updateFadingEffect();
+        }
+
+        // إضافة أنيميشن الوميض للعلامة التي ستختفي في الدور القادم
+        function updateFadingEffect() {
+            // إزالة التأثير من جميع الخلايا أولاً
+            cells.forEach(cell => cell.classList.remove('fading'));
+            
+            // تحديد مصفوفة اللاعب الذي عليه الدور الآن
+            let nextPlayerMoves = currentPlayer === 'X' ? xMoves : oMoves;
+            
+            // إذا كان لديه 3 حركات، فهذا يعني أن حركته القادمة ستحذف الحركة الأولى
+            if (nextPlayerMoves.length === 3) {
+                const oldestCellIndex = nextPlayerMoves[0];
+                cells[oldestCellIndex].classList.add('fading');
+            }
+        }
+
+        function checkWin() {
+            let roundWon = false;
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                let a = boardState[winCondition[0]];
+                let b = boardState[winCondition[1]];
+                let c = boardState[winCondition[2]];
+                
+                if (a === '' || b === '' || c === '') continue;
+                if (a === b && b === c) {
+                    roundWon = true;
+                    // تلوين الخلايا الفائزة
+                    winCondition.forEach(index => cells[index].classList.add('winner'));
+                    break;
+                }
+            }
+            return roundWon;
+        }
+
+        function endGame(draw) {
+            gameActive = false;
+            // إزالة أي وميض تلاشي عند انتهاء اللعبة
+            cells.forEach(cell => cell.classList.remove('fading'));
+            
+            winMessage.textContent = `مبروك! اللاعب ( ${currentPlayer} ) هو الفائز!`;
+            setTimeout(() => {
+                winOverlay.classList.remove('hidden');
+            }, 600);
+        }
+
+        // إعادة تشغيل اللعبة
+        restartBtn.addEventListener('click', resetGame);
+
+        function resetGame() {
+            currentPlayer = 'X';
+            gameActive = true;
+            boardState = Array(9).fill('');
+            xMoves = [];
+            oMoves = [];
+            statusText.textContent = `دور اللاعب: ${currentPlayer}`;
+            winOverlay.classList.add('hidden');
+            
+            cells.forEach(cell => {
+                cell.innerHTML = '';
+                cell.classList.remove('X', 'O', 'winner', 'fading');
+            });
+        }
+    </script>
+</body>
+</html>
